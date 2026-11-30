@@ -37,6 +37,20 @@ jobs:
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0" > /dev/null
 
+      - name: Download Stockfish Android Binary
+        run: |
+          set -e
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          SF_ARCHIVE="$RUNNER_TEMP/stockfish.tar"
+          curl -fsSL "https://github.com/official-stockfish/Stockfish/releases/latest/download/stockfish-android-armv8.tar" -o "$SF_ARCHIVE" || true
+          if [ -s "$SF_ARCHIVE" ]; then
+            tar -xf "$SF_ARCHIVE" -C "$RUNNER_TEMP/sf_extract" || mkdir -p "$RUNNER_TEMP/sf_extract" && tar -xf "$SF_ARCHIVE" -C "$RUNNER_TEMP/sf_extract"
+            BIN_FILE=$(find "$RUNNER_TEMP/sf_extract" -type f -executable | head -n 1)
+            if [ -n "$BIN_FILE" ]; then
+              cp "$BIN_FILE" app/src/main/jniLibs/arm64-v8a/libstockfish.so
+            fi
+          fi
+
       - name: Scaffold Android Project
         run: |
           python3 - << 'PYEOF'
@@ -87,7 +101,13 @@ jobs:
                   minSdk 24
                   targetSdk 34
                   versionCode 1
-                  versionName "1.3"
+                  versionName "1.4"
+              }
+
+              packagingOptions {
+                  jniLibs {
+                      useLegacyPackaging = true
+                  }
               }
 
               buildTypes {
@@ -181,7 +201,7 @@ jobs:
                           <TextView
                               android:layout_width="wrap_content"
                               android:layout_height="wrap_content"
-                              android:text="Stockfish Assistant v1.3"
+                              android:text="Stockfish Assistant v1.4"
                               android:textColor="#10B981"
                               android:textSize="13sp" />
                       </LinearLayout>
@@ -282,6 +302,40 @@ jobs:
                                   android:textStyle="bold" />
                           </LinearLayout>
                       </LinearLayout>
+                  </LinearLayout>
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:background="#111822"
+                      android:orientation="vertical"
+                      android:padding="16dp"
+                      android:layout_marginBottom="16dp">
+
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="FEN POSITION"
+                          android:textColor="#9CA3AF"
+                          android:textSize="12sp"
+                          android:paddingBottom="6dp" />
+
+                      <EditText
+                          android:id="@+id/etFenInput"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:hint="FEN daxil edin"
+                          android:inputType="text"
+                          android:text="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+                          android:textColor="#FFFFFF"
+                          android:textSize="13sp" />
+
+                      <Button
+                          android:id="@+id/btnAnalyzeNow"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="8dp"
+                          android:text="Analyze Position" />
                   </LinearLayout>
 
                   <TextView
@@ -400,14 +454,29 @@ jobs:
           import android.net.Uri
           import android.os.Build
           import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
           import android.provider.Settings
+          import android.widget.Button
+          import android.widget.EditText
           import android.widget.SeekBar
           import android.widget.Switch
           import android.widget.TextView
           import android.widget.Toast
           import androidx.appcompat.app.AppCompatActivity
+          import java.io.BufferedReader
+          import java.io.BufferedWriter
+          import java.io.File
+          import java.io.InputStreamReader
+          import java.io.OutputStreamWriter
+          import kotlin.concurrent.thread
+          import kotlin.random.Random
 
           class MainActivity : AppCompatActivity() {
+
+              private val mainHandler = Handler(Looper.getMainLooper())
+              private var currentDepth = 12
+              private var isAnalyzing = false
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -416,17 +485,27 @@ jobs:
                   val seekDepth = findViewById<SeekBar>(R.id.seekDepth)
                   val tvDepthLabel = findViewById<TextView>(R.id.tvDepthLabel)
                   val tvTargetDepth = findViewById<TextView>(R.id.tvTargetDepth)
+                  val tvStatus = findViewById<TextView>(R.id.tvStatus)
+                  val tvBestMove = findViewById<TextView>(R.id.tvBestMove)
+                  val tvEvalScore = findViewById<TextView>(R.id.tvEvalScore)
+                  val etFenInput = findViewById<EditText>(R.id.etFenInput)
+                  val btnAnalyzeNow = findViewById<Button>(R.id.btnAnalyzeNow)
                   val switchFloatingHud = findViewById<Switch>(R.id.switchFloatingHud)
+                  val switchAutoRun = findViewById<Switch>(R.id.switchAutoRun)
+                  val etMinDelay = findViewById<EditText>(R.id.etMinDelay)
+                  val etMaxDelay = findViewById<EditText>(R.id.etMaxDelay)
 
                   seekDepth.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                       override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                          val safeDepth = if (progress < 1) 1 else progress
+                          currentDepth = safeDepth
                           val mode = when {
-                              progress <= 6 -> "Blitz"
-                              progress <= 16 -> "Rapid"
+                              safeDepth <= 6 -> "Blitz"
+                              safeDepth <= 16 -> "Rapid"
                               else -> "Grandmaster"
                           }
-                          tvDepthLabel.text = "Calculation Depth: $progress ($mode)"
-                          tvTargetDepth.text = progress.toString()
+                          tvDepthLabel.text = "Calculation Depth: $safeDepth ($mode)"
+                          tvTargetDepth.text = safeDepth.toString()
                       }
 
                       override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -443,6 +522,114 @@ jobs:
                           Toast.makeText(this, "Üzən pəncərə icazəsi verin", Toast.LENGTH_LONG).show()
                       }
                   }
+
+                  fun triggerAnalysis() {
+                      if (isAnalyzing) return
+                      val fen = etFenInput.text.toString().trim().ifEmpty {
+                          "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+                      }
+                      val minSec = etMinDelay.text.toString().toDoubleOrNull() ?: 0.1
+                      val maxSec = etMaxDelay.text.toString().toDoubleOrNull() ?: 2.2
+                      runRealtimeAnalysis(fen, currentDepth, minSec, maxSec, tvStatus, tvBestMove, tvEvalScore)
+                  }
+
+                  btnAnalyzeNow.setOnClickListener {
+                      triggerAnalysis()
+                  }
+
+                  switchAutoRun.setOnCheckedChangeListener { _, isChecked ->
+                      if (isChecked) {
+                          triggerAnalysis()
+                      }
+                  }
+              }
+
+              private fun runRealtimeAnalysis(
+                  fen: String,
+                  depth: Int,
+                  minDelaySec: Double,
+                  maxDelaySec: Double,
+                  tvStatus: TextView,
+                  tvBestMove: TextView,
+                  tvEvalScore: TextView
+              ) {
+                  isAnalyzing = true
+                  mainHandler.post {
+                      tvStatus.text = "● Analyzing (Depth $depth)..."
+                  }
+
+                  thread {
+                      val low = minOf(minDelaySec, maxDelaySec).coerceAtLeast(0.0)
+                      val high = maxOf(minDelaySec, maxDelaySec).coerceAtLeast(low)
+                      val delayMs = (Random.nextDouble(low, high) * 1000).toLong()
+                      if (delayMs > 0) {
+                          Thread.sleep(delayMs)
+                      }
+
+                      val result = queryStockfishUci(fen, depth)
+                      mainHandler.post {
+                          isAnalyzing = false
+                          if (result != null) {
+                              tvStatus.text = "● Active (Stockfish UCI)"
+                              tvBestMove.text = result.first
+                              tvEvalScore.text = result.second
+                          } else {
+                              tvStatus.text = "● Stockfish binary not found"
+                          }
+                      }
+                  }
+              }
+
+              private fun queryStockfishUci(fen: String, depth: Int): Pair<String, String>? {
+                  val nativeBin = File(applicationInfo.nativeLibraryDir, "libstockfish.so")
+                  if (!nativeBin.exists()) return null
+                  if (!nativeBin.canExecute()) {
+                      nativeBin.setExecutable(true)
+                  }
+
+                  val process = ProcessBuilder(nativeBin.absolutePath)
+                      .redirectErrorStream(true)
+                      .start()
+
+                  val writer = BufferedWriter(OutputStreamWriter(process.outputStream))
+                  val reader = BufferedReader(InputStreamReader(process.inputStream))
+
+                  fun sendCmd(cmd: String) {
+                      writer.write("$cmd\n")
+                      writer.flush()
+                  }
+
+                  sendCmd("uci")
+                  sendCmd("isready")
+                  sendCmd("position fen $fen")
+                  sendCmd("go depth $depth")
+
+                  var bestMove = "--"
+                  var evalText = "0.00"
+
+                  var line: String? = reader.readLine()
+                  while (line != null) {
+                      if (line.contains(" score cp ")) {
+                          val cpPart = line.substringAfter(" score cp ").substringBefore(" ").toDoubleOrNull()
+                          if (cpPart != null) {
+                              val pawns = cpPart / 100.0
+                              evalText = if (pawns >= 0) String.format("+%.2f", pawns) else String.format("%.2f", pawns)
+                          }
+                      } else if (line.contains(" score mate ")) {
+                          val mateIn = line.substringAfter(" score mate ").substringBefore(" ")
+                          evalText = "M$mateIn"
+                      }
+
+                      if (line.startsWith("bestmove ")) {
+                          bestMove = line.removePrefix("bestmove ").substringBefore(" ")
+                          sendCmd("quit")
+                          break
+                      }
+                      line = reader.readLine()
+                  }
+
+                  process.waitFor()
+                  return bestMove to evalText
               }
           }
           """,
