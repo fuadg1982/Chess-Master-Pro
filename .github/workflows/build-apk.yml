@@ -33,16 +33,17 @@ jobs:
           yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" > /dev/null
 
       - name: Scaffold Android Project
+        env:
+          SDK_ROOT: ${{ steps.android-sdk.outputs.android-sdk-root }}
         run: |
-          set -e
-          mkdir -p app/src/main/java/com/fuadg/chessmaster
-          mkdir -p app/src/main/res/layout
-          mkdir -p app/src/main/res/values
+          python3 - << 'PYEOF'
+          import os
 
-          echo "sdk.dir=${{ steps.android-sdk.outputs.android-sdk-root }}" > local.properties
+          sdk_root = os.environ["SDK_ROOT"]
 
-          cat << 'EOF' > settings.gradle
-          pluginManagement {
+          files = {
+              "local.properties": f"sdk.dir={sdk_root}\n",
+              "settings.gradle": """pluginManagement {
               repositories {
                   google()
                   mavenCentral()
@@ -58,24 +59,18 @@ jobs:
           }
           rootProject.name = "ChessMasterPro"
           include ':app'
-          EOF
-
-          cat << 'EOF' > build.gradle
-          plugins {
+          """,
+              "build.gradle": """plugins {
               id 'com.android.application' version '8.2.2' apply false
               id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
           }
-          EOF
-
-          cat << 'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          """,
+              "gradle.properties": """org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           android.useAndroidX=true
           kotlin.code.style=official
           android.nonTransitiveRClass=true
-          EOF
-
-          cat << 'EOF' > app/build.gradle
-          plugins {
+          """,
+              "app/build.gradle": """plugins {
               id 'com.android.application'
               id 'org.jetbrains.kotlin.android'
           }
@@ -116,10 +111,8 @@ jobs:
               implementation 'androidx.appcompat:appcompat:1.6.1'
               implementation 'com.google.android.material:material:1.11.0'
           }
-          EOF
-
-          cat << 'EOF' > app/src/main/res/values/themes.xml
-          <?xml version="1.0" encoding="utf-8"?>
+          """,
+              "app/src/main/res/values/themes.xml": """<?xml version="1.0" encoding="utf-8"?>
           <resources>
               <style name="Theme.ChessMaster" parent="Theme.AppCompat.NoActionBar">
                   <item name="colorPrimary">#10B981</item>
@@ -127,10 +120,8 @@ jobs:
                   <item name="colorAccent">#10B981</item>
               </style>
           </resources>
-          EOF
-
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
+          """,
+              "app/src/main/AndroidManifest.xml": """<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -150,10 +141,8 @@ jobs:
                   </activity>
               </application>
           </manifest>
-          EOF
-
-          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
-          <?xml version="1.0" encoding="utf-8"?>
+          """,
+              "app/src/main/res/layout/activity_main.xml": """<?xml version="1.0" encoding="utf-8"?>
           <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
@@ -401,10 +390,8 @@ jobs:
 
               </LinearLayout>
           </ScrollView>
-          EOF
-
-          cat << 'EOF' > app/src/main/java/com/fuadg/chessmaster/MainActivity.kt
-          package com.fuadg.chessmaster
+          """,
+              "app/src/main/java/com/fuadg/chessmaster/MainActivity.kt": """package com.fuadg.chessmaster
 
           import android.content.Intent
           import android.net.Uri
@@ -455,7 +442,16 @@ jobs:
                   }
               }
           }
-          EOF
+          """,
+          }
+
+          for path, content in files.items():
+              parent = os.path.dirname(path)
+              if parent:
+                  os.makedirs(parent, exist_ok=True)
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(content.lstrip("\n"))
+          PYEOF
 
       - name: Build Debug APK
         run: |
