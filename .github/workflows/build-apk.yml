@@ -14,7 +14,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -22,6 +22,15 @@ jobs:
       - name: Setup Android SDK
         id: android-sdk
         uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK Licenses & Install Platforms
+        run: |
+          set -e
+          SDK_ROOT="${{ steps.android-sdk.outputs.android-sdk-root }}"
+          export ANDROID_HOME="$SDK_ROOT"
+          export ANDROID_SDK_ROOT="$SDK_ROOT"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK_ROOT" "platforms;android-34" "build-tools;34.0.0" > /dev/null
 
       - name: Scaffold Android Project
         run: |
@@ -32,424 +41,425 @@ jobs:
 
           echo "sdk.dir=${{ steps.android-sdk.outputs.android-sdk-root }}" > local.properties
 
-          cat << 'EOF' > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "ChessMasterPro"
-          include ':app'
-          EOF
+cat << 'EOF' > settings.gradle
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "ChessMasterPro"
+include ':app'
+EOF
 
-          cat << 'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.2.2' apply false
-              id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
-          }
-          EOF
+cat << 'EOF' > build.gradle
+plugins {
+    id 'com.android.application' version '8.2.2' apply false
+    id 'org.jetbrains.kotlin.android' version '1.9.22' apply false
+}
+EOF
 
-          cat << 'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          android.useAndroidX=true
-          kotlin.code.style=official
-          android.nonTransitiveRClass=true
-          EOF
+cat << 'EOF' > gradle.properties
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+kotlin.code.style=official
+android.nonTransitiveRClass=true
+EOF
 
-          cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-              id 'org.jetbrains.kotlin.android'
-          }
+cat << 'EOF' > app/build.gradle
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
 
-          android {
-              namespace 'com.fuadg.chessmaster'
-              compileSdk 34
+android {
+    namespace 'com.fuadg.chessmaster'
+    compileSdk 34
 
-              defaultConfig {
-                  applicationId "com.fuadg.chessmaster"
-                  minSdk 24
-                  targetSdk 34
-                  versionCode 1
-                  versionName "1.3"
-              }
+    defaultConfig {
+        applicationId "com.fuadg.chessmaster"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.3"
+    }
 
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                  }
-                  debug {
-                      minifyEnabled false
-                  }
-              }
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
 
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
 
-              kotlinOptions {
-                  jvmTarget = '17'
-              }
-          }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+}
 
-          dependencies {
-              implementation 'androidx.core:core-ktx:1.12.0'
-              implementation 'androidx.appcompat:appcompat:1.6.1'
-              implementation 'com.google.android.material:material:1.11.0'
-          }
-          EOF
+dependencies {
+    implementation 'androidx.core:core-ktx:1.12.0'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+    implementation 'com.google.android.material:material:1.11.0'
+}
+EOF
 
-          cat << 'EOF' > app/src/main/res/values/themes.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <style name="Theme.ChessMaster" parent="Theme.AppCompat.NoActionBar">
-                  <item name="colorPrimary">#10B981</item>
-                  <item name="colorPrimaryDark">#080B10</item>
-                  <item name="colorAccent">#10B981</item>
-              </style>
-          </resources>
-          EOF
+cat << 'EOF' > app/src/main/res/values/themes.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ChessMaster" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">#10B981</item>
+        <item name="colorPrimaryDark">#080B10</item>
+        <item name="colorAccent">#10B981</item>
+    </style>
+</resources>
+EOF
 
-          cat << 'EOF' > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-              <uses-permission android:name="android.permission.INTERNET" />
+cat << 'EOF' > app/src/main/AndroidManifest.xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
-              <application
-                  android:allowBackup="true"
-                  android:label="Chess Master Pro"
-                  android:theme="@style/Theme.ChessMaster">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
-          </manifest>
-          EOF
+    <application
+        android:allowBackup="true"
+        android:label="Chess Master Pro"
+        android:theme="@style/Theme.ChessMaster">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
+EOF
 
-          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="#080B10"
-              android:padding="16dp">
+cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#080B10"
+    android:padding="16dp">
 
-              <LinearLayout
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"
-                  android:orientation="vertical">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
 
-                  <LinearLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:gravity="center_vertical"
-                      android:orientation="horizontal"
-                      android:paddingBottom="16dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="16dp">
 
-                      <LinearLayout
-                          android:layout_width="0dp"
-                          android:layout_height="wrap_content"
-                          android:layout_weight="1"
-                          android:orientation="vertical">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-                          <TextView
-                              android:layout_width="wrap_content"
-                              android:layout_height="wrap_content"
-                              android:text="Chess Master"
-                              android:textColor="#FFFFFF"
-                              android:textSize="22sp"
-                              android:textStyle="bold" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Chess Master"
+                    android:textColor="#FFFFFF"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
 
-                          <TextView
-                              android:layout_width="wrap_content"
-                              android:layout_height="wrap_content"
-                              android:text="Stockfish Assistant v1.3"
-                              android:textColor="#10B981"
-                              android:textSize="13sp" />
-                      </LinearLayout>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Stockfish Assistant v1.3"
+                    android:textColor="#10B981"
+                    android:textSize="13sp" />
+            </LinearLayout>
 
-                      <Switch
-                          android:id="@+id/switchMaster"
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:checked="true" />
-                  </LinearLayout>
+            <Switch
+                android:id="@+id/switchMaster"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true" />
+        </LinearLayout>
 
-                  <LinearLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:background="#111822"
-                      android:orientation="vertical"
-                      android:padding="16dp"
-                      android:layout_marginBottom="16dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#111822"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:layout_marginBottom="16dp">
 
-                      <TextView
-                          android:id="@+id/tvStatus"
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:text="● Standby"
-                          android:textColor="#9CA3AF"
-                          android:textSize="14sp"
-                          android:paddingBottom="12dp" />
+            <TextView
+                android:id="@+id/tvStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="● Standby"
+                android:textColor="#9CA3AF"
+                android:textSize="14sp"
+                android:paddingBottom="12dp" />
 
-                      <LinearLayout
-                          android:layout_width="match_parent"
-                          android:layout_height="wrap_content"
-                          android:orientation="horizontal"
-                          android:weightSum="3">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:weightSum="3">
 
-                          <LinearLayout
-                              android:layout_width="0dp"
-                              android:layout_height="wrap_content"
-                              android:layout_weight="1"
-                              android:gravity="center"
-                              android:orientation="vertical">
-                              <TextView
-                                  android:layout_width="wrap_content"
-                                  android:layout_height="wrap_content"
-                                  android:text="BEST MOVE"
-                                  android:textColor="#9CA3AF"
-                                  android:textSize="11sp" />
-                              <TextView
-                                  android:id="@+id/tvBestMove"
-                                  android:layout_width="wrap_content"
-                                  android:layout_height="wrap_content"
-                                  android:text="--"
-                                  android:textColor="#10B981"
-                                  android:textSize="18sp"
-                                  android:textStyle="bold" />
-                          </LinearLayout>
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="BEST MOVE"
+                        android:textColor="#9CA3AF"
+                        android:textSize="11sp" />
+                    <TextView
+                        android:id="@+id/tvBestMove"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="--"
+                        android:textColor="#10B981"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
-                          <LinearLayout
-                              android:layout_width="0dp"
-                              android:layout_height="wrap_content"
-                              android:layout_weight="1"
-                              android:gravity="center"
-                              android:orientation="vertical">
-                              <TextView
-                                  android:layout_width="wrap_content"
-                                  android:layout_height="wrap_content"
-                                  android:text="EVAL SCORE"
-                                  android:textColor="#9CA3AF"
-                                  android:textSize="11sp" />
-                              <TextView
-                                  android:id="@+id/tvEvalScore"
-                                  android:layout_width="wrap_content"
-                                  android:layout_height="wrap_content"
-                                  android:text="0.00"
-                                  android:textColor="#FBBF24"
-                                  android:textSize="18sp"
-                                  android:textStyle="bold" />
-                          </LinearLayout>
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="EVAL SCORE"
+                        android:textColor="#9CA3AF"
+                        android:textSize="11sp" />
+                    <TextView
+                        android:id="@+id/tvEvalScore"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="0.00"
+                        android:textColor="#FBBF24"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
 
-                          <LinearLayout
-                              android:layout_width="0dp"
-                              android:layout_height="wrap_content"
-                              android:layout_weight="1"
-                              android:gravity="center"
-                              android:orientation="vertical">
-                              <TextView
-                                  android:layout_width="wrap_content"
-                                  android:layout_height="wrap_content"
-                                  android:text="TARGET DEPTH"
-                                  android:textColor="#9CA3AF"
-                                  android:textSize="11sp" />
-                              <TextView
-                                  android:id="@+id/tvTargetDepth"
-                                  android:layout_width="wrap_content"
-                                  android:layout_height="wrap_content"
-                                  android:text="12"
-                                  android:textColor="#FFFFFF"
-                                  android:textSize="18sp"
-                                  android:textStyle="bold" />
-                          </LinearLayout>
-                      </LinearLayout>
-                  </LinearLayout>
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="TARGET DEPTH"
+                        android:textColor="#9CA3AF"
+                        android:textSize="11sp" />
+                    <TextView
+                        android:id="@+id/tvTargetDepth"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="12"
+                        android:textColor="#FFFFFF"
+                        android:textSize="18sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
 
-                  <TextView
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content"
-                      android:text="AUTOMATION &amp; FEATURES"
-                      android:textColor="#9CA3AF"
-                      android:textSize="12sp"
-                      android:paddingBottom="8dp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="AUTOMATION &amp; FEATURES"
+            android:textColor="#9CA3AF"
+            android:textSize="12sp"
+            android:paddingBottom="8dp" />
 
-                  <Switch
-                      android:id="@+id/switchAutoRun"
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:background="#111822"
-                      android:padding="16dp"
-                      android:text="Auto-Run Engine\nAnalyzes position automatically on your turn"
-                      android:textColor="#FFFFFF"
-                      android:layout_marginBottom="10dp" />
+        <Switch
+            android:id="@+id/switchAutoRun"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#111822"
+            android:padding="16dp"
+            android:text="Auto-Run Engine\nAnalyzes position automatically on your turn"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="10dp" />
 
-                  <Switch
-                      android:id="@+id/switchAutoMove"
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:background="#111822"
-                      android:padding="16dp"
-                      android:text="Auto-Move Piece\nPlays calculated best move automatically"
-                      android:textColor="#FFFFFF"
-                      android:layout_marginBottom="10dp" />
+        <Switch
+            android:id="@+id/switchAutoMove"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#111822"
+            android:padding="16dp"
+            android:text="Auto-Move Piece\nPlays calculated best move automatically"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="10dp" />
 
-                  <Switch
-                      android:id="@+id/switchFloatingHud"
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:background="#111822"
-                      android:padding="16dp"
-                      android:checked="true"
-                      android:text="In-Game Floating HUD\nDraggable control widget on the board"
-                      android:textColor="#FFFFFF"
-                      android:layout_marginBottom="16dp" />
+        <Switch
+            android:id="@+id/switchFloatingHud"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#111822"
+            android:padding="16dp"
+            android:checked="true"
+            android:text="In-Game Floating HUD\nDraggable control widget on the board"
+            android:textColor="#FFFFFF"
+            android:layout_marginBottom="16dp" />
 
-                  <LinearLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:background="#111822"
-                      android:orientation="vertical"
-                      android:padding="16dp"
-                      android:layout_marginBottom="16dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#111822"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:layout_marginBottom="16dp">
 
-                      <TextView
-                          android:id="@+id/tvDepthLabel"
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:text="Calculation Depth: 12 (Rapid)"
-                          android:textColor="#FFFFFF"
-                          android:textStyle="bold" />
+            <TextView
+                android:id="@+id/tvDepthLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Calculation Depth: 12 (Rapid)"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold" />
 
-                      <SeekBar
-                          android:id="@+id/seekDepth"
-                          android:layout_width="match_parent"
-                          android:layout_height="wrap_content"
-                          android:max="26"
-                          android:min="1"
-                          android:progress="12"
-                          android:layout_marginTop="8dp" />
-                  </LinearLayout>
+            <SeekBar
+                android:id="@+id/seekDepth"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="26"
+                android:min="1"
+                android:progress="12"
+                android:layout_marginTop="8dp" />
+        </LinearLayout>
 
-                  <LinearLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:background="#111822"
-                      android:orientation="vertical"
-                      android:padding="16dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="#111822"
+            android:orientation="vertical"
+            android:padding="16dp">
 
-                      <TextView
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:text="Human-Like Delay Range (0.1s - 2.2s)"
-                          android:textColor="#FFFFFF"
-                          android:textStyle="bold"
-                          android:paddingBottom="8dp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Human-Like Delay Range (0.1s - 2.2s)"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                android:paddingBottom="8dp" />
 
-                      <LinearLayout
-                          android:layout_width="match_parent"
-                          android:layout_height="wrap_content"
-                          android:orientation="horizontal">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
 
-                          <EditText
-                              android:id="@+id/etMinDelay"
-                              android:layout_width="0dp"
-                              android:layout_height="wrap_content"
-                              android:layout_weight="1"
-                              android:hint="MIN (SEC)"
-                              android:inputType="numberDecimal"
-                              android:text="0.1"
-                              android:textColor="#FFFFFF" />
+                <EditText
+                    android:id="@+id/etMinDelay"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="MIN (SEC)"
+                    android:inputType="numberDecimal"
+                    android:text="0.1"
+                    android:textColor="#FFFFFF" />
 
-                          <EditText
-                              android:id="@+id/etMaxDelay"
-                              android:layout_width="0dp"
-                              android:layout_height="wrap_content"
-                              android:layout_weight="1"
-                              android:hint="MAX (SEC)"
-                              android:inputType="numberDecimal"
-                              android:text="2.2"
-                              android:textColor="#FFFFFF" />
-                      </LinearLayout>
-                  </LinearLayout>
+                <EditText
+                    android:id="@+id/etMaxDelay"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="MAX (SEC)"
+                    android:inputType="numberDecimal"
+                    android:text="2.2"
+                    android:textColor="#FFFFFF" />
+            </LinearLayout>
+        </LinearLayout>
 
-              </LinearLayout>
-          </ScrollView>
-          EOF
+    </LinearLayout>
+</ScrollView>
+EOF
 
-          cat << 'EOF' > app/src/main/java/com/fuadg/chessmaster/MainActivity.kt
-          package com.fuadg.chessmaster
+cat << 'EOF' > app/src/main/java/com/fuadg/chessmaster/MainActivity.kt
+package com.fuadg.chessmaster
 
-          import android.content.Intent
-          import android.net.Uri
-          import android.os.Build
-          import android.os.Bundle
-          import android.provider.Settings
-          import android.widget.SeekBar
-          import android.widget.Switch
-          import android.widget.TextView
-          import android.widget.Toast
-          import androidx.appcompat.app.AppCompatActivity
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
 
-          class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity() {
 
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  setContentView(R.layout.activity_main)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
 
-                  val seekDepth = findViewById<SeekBar>(R.id.seekDepth)
-                  val tvDepthLabel = findViewById<TextView>(R.id.tvDepthLabel)
-                  val tvTargetDepth = findViewById<TextView>(R.id.tvTargetDepth)
-                  val switchFloatingHud = findViewById<Switch>(R.id.switchFloatingHud)
+        val seekDepth = findViewById<SeekBar>(R.id.seekDepth)
+        val tvDepthLabel = findViewById<TextView>(R.id.tvDepthLabel)
+        val tvTargetDepth = findViewById<TextView>(R.id.tvTargetDepth)
+        val switchFloatingHud = findViewById<Switch>(R.id.switchFloatingHud)
 
-                  seekDepth.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                      override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                          val mode = when {
-                              progress <= 6 -> "Blitz"
-                              progress <= 16 -> "Rapid"
-                              else -> "Grandmaster"
-                          }
-                          tvDepthLabel.text = "Calculation Depth: $progress ($mode)"
-                          tvTargetDepth.text = progress.toString()
-                      }
+        seekDepth.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val mode = when {
+                    progress <= 6 -> "Blitz"
+                    progress <= 16 -> "Rapid"
+                    else -> "Grandmaster"
+                }
+                tvDepthLabel.text = "Calculation Depth: $progress ($mode)"
+                tvTargetDepth.text = progress.toString()
+            }
 
-                      override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                      override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-                  })
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
 
-                  switchFloatingHud.setOnCheckedChangeListener { _, isChecked ->
-                      if (isChecked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-                          val intent = Intent(
-                              Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                              Uri.parse("package:$packageName")
-                          )
-                          startActivity(intent)
-                          Toast.makeText(this, "Üzən pəncərə icazəsi verin", Toast.LENGTH_LONG).show()
-                      }
-                  }
-              }
-          }
-          EOF
+        switchFloatingHud.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+                Toast.makeText(this, "Üzən pəncərə icazəsi verin", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
+EOF
 
       - name: Build Debug APK
         run: |
+          set -e
           gradle wrapper --gradle-version 8.4 --no-daemon
           ./gradlew assembleDebug --no-daemon
 
